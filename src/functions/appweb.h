@@ -118,6 +118,7 @@ String getState() {
   doc[ "security" ] = dallas.security;
   doc["relay1"]   = digitalRead(RELAY1);
   doc["relay2"]   = digitalRead(RELAY2);
+  doc["batterie"] = (int)config.batterie_active;
   
   if (programme_marche_forcee.run) {
     doc["boost"] = programme_marche_forcee.run;
