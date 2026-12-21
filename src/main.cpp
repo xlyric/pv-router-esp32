@@ -947,7 +947,19 @@ static int deltaneg_backup = 0;
     ///////////////// gestion des activité minuteur 
     //// Dimmer 
     Serial.println(unified_dimmer.get_power());
-    if (programme.run || programme_marche_forcee.run) { 
+    // sécurité : sonde dallas locale perdue -> aucun minuteur local ne doit chauffer
+    if (dallas.detect && dallas.lost) {
+      if (programme.run || programme_marche_forcee.run) {
+        programme.run = false;
+        programme_marche_forcee.run = false;
+        unified_dimmer.dimmer_off("Dallas lost minuteur");
+        unified_dimmer.set_power(0, "Dallas lost minuteur");
+        digitalWrite(COOLER, LOW);
+        logging.Set_log_init("Dallas perdue : arret minuteur\r\n", true);
+      }
+      config.preheat = false;
+    }
+    else if (programme.run || programme_marche_forcee.run) { 
       //  minuteur en cours
       if (programme.stop_progr() || programme_marche_forcee.stop_progr() ) { 
         unified_dimmer.dimmer_off("minuteur"); 

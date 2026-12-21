@@ -92,7 +92,8 @@ bool dallaspresent () {
     }
   #endif
 
-  dallas.lost = false;
+  // dallas.lost n'est remis à false que sur une lecture valide (CheckTemperature)
+  // et non sur une simple réponse du bus, sinon la sécurité saute pendant la reconnexion
 
   return true;
 }
@@ -109,17 +110,28 @@ float CheckTemperature(String label, byte deviceAddress[12]) { // NOSONAR
 
   SafeVar<float> tempC = sensors.getTempC(deviceAddress);
 
-  if ( (tempC == -127.0) || (tempC == -255.0) ) { 
+  // une sonde enregistrée (config.dallas_present) ne peut pas renvoyer 0.0 : scratchpad à 0x00 (CRC valide) = défaut de sonde
+  bool zero_invalide = config.dallas_present && (tempC == 0.0);
+
+  if ( (tempC == -127.0) || (tempC == -255.0) || zero_invalide ) { 
     //// cas d'une sonde trop longue à préparer les valeurs 
     delay(187); /// attente de 187ms ( temps de réponse de la sonde )
     
     tempC = sensors.getTempC(deviceAddress);
-    if ( (tempC == -127.0) || (tempC == -255.0) ) {
+    zero_invalide = config.dallas_present && (tempC == 0.0);
+    if ( (tempC == -127.0) || (tempC == -255.0) || zero_invalide ) {
       Serial.print("Error getting temperature");
       logging.Set_log_init(Dallas_lost);
        /// si erreur on reprends l'ancienne valeur
        tempC = gDisplayValues.temperature; 
        dallas_error++;
+    }
+    else {
+      // la seconde lecture est valide
+      tempC = (int(tempC*10))/10.0;
+      dallas_error = 0;
+      dallas.lost = false;
+      return tempC;
     }
   } 
   else {
@@ -134,7 +146,7 @@ float CheckTemperature(String label, byte deviceAddress[12]) { // NOSONAR
   if (dallas_error > 3) {
     Serial.print("Error getting temperature try to reinit");
     char temp_buffer[128];
-    snprintf(temp_buffer, sizeof(temp_buffer), " %s %s times\r\n", Dallas_lost, dallas_error);
+    snprintf(temp_buffer, sizeof(temp_buffer), " %s %d times\r\n", Dallas_lost, dallas_error);
     logging.Set_log_init(temp_buffer);
     tempC = gDisplayValues.temperature; 
 
